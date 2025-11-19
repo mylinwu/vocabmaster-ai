@@ -1,0 +1,5 @@
+{
+  "name": "VocabMaster AI",
+  "description": "An intelligent English vocabulary builder that uses Gemini to provide deep word analysis, etymology, mnemonics, and a conversational AI tutor.",
+  "requestFramePermissions": []
+}
