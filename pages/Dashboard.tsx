@@ -236,7 +236,7 @@ export const Dashboard: React.FC = () => {
       </header>
 
       {/* List Area */}
-      <div className="flex-1 relative overflow-hidden pb-20">
+      <div className="flex-1 relative overflow-hidden pb-14">
         {displayWords.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-300 pb-20">
              <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center mb-4 animate-pulse">
