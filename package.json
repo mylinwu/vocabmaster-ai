@@ -5,7 +5,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "changelog": "node scripts/update-changelog.js",
+    "release:patch": "node scripts/update-changelog.js patch",
+    "release:minor": "node scripts/update-changelog.js minor",
+    "release:major": "node scripts/update-changelog.js major"
   },
   "dependencies": {
     "@google/genai": "^1.30.0",
