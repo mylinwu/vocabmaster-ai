@@ -1,11 +1,33 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { execSync } from 'child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, '..');
 const packageJsonPath = path.join(rootDir, 'package.json');
 const changelogPath = path.join(rootDir, 'CHANGELOG.md');
+
+function getGitCommits() {
+  try {
+    let lastTag = '';
+    try {
+      // Try to get the latest tag
+      // stdio: 'ignore' prevents output to console on error
+      lastTag = execSync('git describe --tags --abbrev=0', { stdio: ['pipe', 'pipe', 'ignore'] }).toString().trim();
+    } catch (e) {
+      // No tags found
+    }
+
+    const range = lastTag ? `${lastTag}..HEAD` : 'HEAD';
+    // Get commits with format: - commit message
+    const logs = execSync(`git log ${range} --pretty=format:"- %s"`, { encoding: 'utf-8' }).trim();
+    return logs;
+  } catch (e) {
+    console.warn('Warning: Could not fetch git commits.', e.message);
+    return '- No changes detected or git not available.';
+  }
+}
 
 async function updateChangelog() {
   try {
@@ -34,6 +56,7 @@ async function updateChangelog() {
 
     const version = packageJson.version;
     const date = new Date().toISOString().split('T')[0];
+    const commits = getGitCommits();
 
     // 3. Read and Update CHANGELOG.md
     let changelog = await fs.readFile(changelogPath, 'utf-8');
@@ -48,17 +71,31 @@ async function updateChangelog() {
         return;
       }
 
-      // Move current Unreleased content to the new version
+      // Insert new version and commits below [Unreleased]
+      // If [Unreleased] has content, it will be pushed down. 
+      // We assume [Unreleased] is usually empty in this workflow, or its content belongs to this release.
+      // But since we are fetching git commits, let's prepend them to the new section.
+      
+      // However, standard keep-a-changelog flow: 
+      // [Unreleased] contains changes since last release.
+      // When releasing, we rename [Unreleased] to [Version] and create a new empty [Unreleased].
+      // BUT, if the user hasn't been maintaining [Unreleased] manually, we need to inject commits.
+      
+      // Hybrid approach: 
+      // 1. Keep existing content under [Unreleased] (if any) and move it to [Version].
+      // 2. ALSO inject git commits if the section was empty? 
+      // Let's just inject the git commits under the new version header.
+      
       changelog = changelog.replace(
         unreleasedHeader,
-        `${unreleasedHeader}\n\n${newEntryHeader}`
+        `${unreleasedHeader}\n\n${newEntryHeader}\n\n${commits}`
       );
       
       await fs.writeFile(changelogPath, changelog);
       console.log(`Updated CHANGELOG.md for version ${version}`);
     } else {
       // If no [Unreleased] section, just prepend the new version
-      const newEntry = `\n## [${version}] - ${date}\n`;
+      const newEntry = `\n## [${version}] - ${date}\n\n${commits}\n`;
       const insertPosition = changelog.indexOf('# Changelog') + '# Changelog'.length;
       
       if (insertPosition !== -1) {
