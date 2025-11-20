@@ -163,87 +163,94 @@ export const Dashboard: React.FC = () => {
     );
   };
 
+  const renderHeader = () => (
+    <div className="px-4 pt-safe-top pb-2">
+      <div className="flex justify-between items-end mb-5 h-14">
+          <div>
+              <h1 className="text-2xl font-extrabold text-[#111111] tracking-tight">学单词</h1>
+              <p className="text-xs text-gray-500 font-medium mt-0.5">每天进步一点点</p>
+          </div>
+          <div className="flex gap-3 items-center">
+             {words.length > 0 && (
+                <button onClick={handleDeleteAll} className="text-gray-400 hover:text-red-500 hover:bg-gray-200 p-2 rounded-full transition-all">
+                  <Trash2 size={20} strokeWidth={2} />
+                </button>
+             )}
+             <button 
+               onClick={() => uiActions.setShowImportModal(true)} 
+               className="bg-[#07C160] text-white p-2 rounded-full hover:bg-[#06AD56] shadow-sm transition-all active:scale-90"
+             >
+               <Upload size={20} strokeWidth={2.5} />
+             </button>
+          </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full bg-orange-400"></div>
+                <span className="block text-gray-400 text-xs font-bold uppercase tracking-wider">待学习</span>
+            </div>
+            <span className="text-3xl font-bold text-[#111111]">{unlearnedCount}</span>
+        </div>
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex items-center gap-2 mb-1">
+                <div className="w-2 h-2 rounded-full bg-[#07C160]"></div>
+                <span className="block text-gray-400 text-xs font-bold uppercase tracking-wider">已掌握</span>
+            </div>
+            <span className="text-3xl font-bold text-[#07C160]">{learnedCount}</span>
+        </div>
+      </div>
+
+      {unlearnedCount > 0 && (
+        <button 
+          onClick={startLearning}
+          className="w-full mb-5 bg-[#07C160] active:bg-[#06AD56] text-white py-3.5 rounded-2xl font-bold text-[16px] shadow-lg shadow-green-200/50 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        >
+          <Play size={20} fill="currentColor" />
+          开始学习
+        </button>
+      )}
+    </div>
+  );
+
+  const renderStickyHeader = () => (
+    <div className="px-4 pb-2 pt-2 bg-[#EDEDED]">
+      <div className="p-1 bg-[#E0E0E0] rounded-xl flex">
+        {(['all', 'to_learn', 'mastered'] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => wordActions.setFilter(f)}
+            className={`flex-1 py-2 text-[13px] font-semibold rounded-[10px] transition-all duration-200 ${
+              filter === f 
+                ? 'bg-white text-[#111111] shadow-sm scale-[1.02]' 
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            {f === 'to_learn' ? '待学' : f === 'mastered' ? '已掌握' : '全部'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="h-screen bg-[#EDEDED] flex flex-col overflow-hidden">
       {renderImportModal()}
       
-      {/* Top Navigation Bar / Header */}
-      <header className="flex-none bg-[#EDEDED] px-4 pt-safe-top pb-2 z-10">
-        <div className="flex justify-between items-end mb-5 h-14">
-            <div>
-                <h1 className="text-2xl font-extrabold text-[#111111] tracking-tight">学单词</h1>
-                <p className="text-xs text-gray-500 font-medium mt-0.5">每天进步一点点</p>
-            </div>
-            <div className="flex gap-3 items-center">
-               {words.length > 0 && (
-                  <button onClick={handleDeleteAll} className="text-gray-400 hover:text-red-500 hover:bg-gray-200 p-2 rounded-full transition-all">
-                    <Trash2 size={20} strokeWidth={2} />
-                  </button>
-               )}
-               <button 
-                 onClick={() => uiActions.setShowImportModal(true)} 
-                 className="bg-[#07C160] text-white p-2 rounded-full hover:bg-[#06AD56] shadow-sm transition-all active:scale-90"
-               >
-                 <Upload size={20} strokeWidth={2.5} />
-               </button>
-            </div>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-              <div className="flex items-center gap-2 mb-1">
-                  <div className="w-2 h-2 rounded-full bg-orange-400"></div>
-                  <span className="block text-gray-400 text-xs font-bold uppercase tracking-wider">待学习</span>
-              </div>
-              <span className="text-3xl font-bold text-[#111111]">{unlearnedCount}</span>
-          </div>
-          <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-              <div className="flex items-center gap-2 mb-1">
-                  <div className="w-2 h-2 rounded-full bg-[#07C160]"></div>
-                  <span className="block text-gray-400 text-xs font-bold uppercase tracking-wider">已掌握</span>
-              </div>
-              <span className="text-3xl font-bold text-[#07C160]">{learnedCount}</span>
-          </div>
-        </div>
-
-        {unlearnedCount > 0 && (
-          <button 
-            onClick={startLearning}
-            className="w-full mb-5 bg-[#07C160] active:bg-[#06AD56] text-white py-3.5 rounded-2xl font-bold text-[16px] shadow-lg shadow-green-200/50 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-          >
-            <Play size={20} fill="currentColor" />
-            开始学习
-          </button>
-        )}
-
-        {/* Segmented Control Filter */}
-        <div className="p-1 bg-[#E0E0E0] rounded-xl flex mb-2">
-          {(['all', 'to_learn', 'mastered'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => wordActions.setFilter(f)}
-              className={`flex-1 py-2 text-[13px] font-semibold rounded-[10px] transition-all duration-200 ${
-                filter === f 
-                  ? 'bg-white text-[#111111] shadow-sm scale-[1.02]' 
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              {f === 'to_learn' ? '待学' : f === 'mastered' ? '已掌握' : '全部'}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      {/* List Area */}
-      <div className="flex-1 relative overflow-hidden pb-14">
+      <div className="flex-1 relative overflow-hidden">
         {displayWords.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-300 pb-20">
-             <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center mb-4 animate-pulse">
-                <BookOpen size={40} className="text-gray-400" />
+          <div className="h-full overflow-y-auto">
+             {renderHeader()}
+             {renderStickyHeader()}
+             <div className="flex flex-col items-center justify-center py-20 text-gray-300">
+                <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center mb-4 animate-pulse">
+                   <BookOpen size={40} className="text-gray-400" />
+                </div>
+                <p className="font-medium text-gray-400">暂无单词</p>
+                <p className="text-xs mt-2 text-gray-400">点击右上角 + 号添加</p>
              </div>
-             <p className="font-medium text-gray-400">暂无单词</p>
-             <p className="text-xs mt-2 text-gray-400">点击右上角 + 号添加</p>
           </div>
         ) : (
           <VirtualWordList 
@@ -251,6 +258,8 @@ export const Dashboard: React.FC = () => {
             onWordClick={handleWordClick}
             onToggleLearned={wordActions.toggleLearnedStatus}
             onDelete={handleDelete}
+            header={renderHeader()}
+            stickyHeader={renderStickyHeader()}
           />
         )}
       </div>

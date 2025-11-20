@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { WordAnalysis, AnalysisSection } from '../types';
 import { BookOpen, Lightbulb, Share2, Layers, History, MessageCircle, AlertCircle, RefreshCw, Volume2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 
 interface Props {
   analysis: WordAnalysis | null;
@@ -115,7 +116,7 @@ export const WordAnalysisCard: React.FC<Props> = ({
   const cleanPhonetic = analysis.phonetic ? analysis.phonetic.replace(/^\/+|\/+$/g, '') : '';
 
   return (
-    <div className="space-y-4 pb-14 animate-fade-in">
+    <div className="space-y-4 pb-20 animate-fade-in">
       
       {/* Header Card (Base Info) */}
       <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-50 relative overflow-hidden">
@@ -175,10 +176,14 @@ export const WordAnalysisCard: React.FC<Props> = ({
             className="relative overflow-hidden bg-amber-50/30 border-amber-100"
             isEmpty={!analysis.best_mnemonic}
           >
-             <div className="relative z-10">
-                <p className="text-[#111111] text-[16px] leading-relaxed font-medium">
+             <div className="relative z-10 text-[#111111] text-[16px] leading-relaxed font-medium">
+                <ReactMarkdown 
+                  components={{
+                    strong: ({node, ...props}) => <span className="text-amber-600 font-bold" {...props} />
+                  }}
+                >
                   {analysis.best_mnemonic}
-                </p>
+                </ReactMarkdown>
              </div>
           </SectionCard>
 
@@ -208,9 +213,15 @@ export const WordAnalysisCard: React.FC<Props> = ({
                           <History size={12} /> 
                           <span>单词故事</span>
                        </div>
-                       <p className="text-gray-800 text-[14px] leading-relaxed text-justify">
-                        {analysis.origin_story}
-                       </p>
+                       <div className="text-gray-800 text-[14px] leading-relaxed text-justify">
+                        <ReactMarkdown
+                           components={{
+                            strong: ({node, ...props}) => <span className="text-blue-600 font-bold" {...props} />
+                          }}
+                        >
+                          {analysis.origin_story}
+                        </ReactMarkdown>
+                       </div>
                    </div>
                 )}
              </div>
