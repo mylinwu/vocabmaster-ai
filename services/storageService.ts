@@ -80,3 +80,23 @@ export const deleteWord = (id: string): WordRecord[] => {
 export const deleteAllWords = (): void => {
   localStorage.removeItem(STORAGE_KEY);
 };
+
+export const updateWordActiveTime = (id: string): WordRecord[] => {
+  const words = getWords();
+  const updated = words.map(w => 
+    w.id === id ? { ...w, activeAt: Date.now() } : w
+  );
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  return updated;
+};
+
+export const getWordsActiveSince = (timestamp: number): WordRecord[] => {
+  const words = getWords();
+  return words.filter(w => w.activeAt && w.activeAt >= timestamp);
+};
+
+export const getTodayActiveWords = (): WordRecord[] => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return getWordsActiveSince(today.getTime());
+};

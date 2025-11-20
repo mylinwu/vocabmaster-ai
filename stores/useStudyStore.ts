@@ -127,7 +127,9 @@ export const useStudyStore = create<StudyState>((set, get) => ({
         }
 
         let msg = "无法分析单词，请检查网络连接。";
-        if (err.message?.includes("401") || err.message?.includes("403")) {
+        if (err.message === "REQUEST_TIMEOUT") {
+           msg = "请求超时（超过10秒），请点击刷新重试。";
+        } else if (err.message?.includes("401") || err.message?.includes("403")) {
            msg = "API Key 无效或过期，请检查设置。";
         }
         set({ 

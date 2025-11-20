@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, CheckCircle, ArrowRight, Plus, RotateCcw } from 'lucide-react';
+import { Search, CheckCircle, ArrowRight, Plus, RotateCcw, BookOpen } from 'lucide-react';
 import { Loader } from '../components/Loader';
 import { WordAnalysisCard } from '../components/WordAnalysisCard';
 import { useUIStore } from '../stores/useUIStore';
@@ -29,6 +29,8 @@ export const WordStudy: React.FC = () => {
       if (isEnglishWord) {
         const record = wordActions.addWord(term);
         uiActions.setActiveWordId(record.id);
+        // 更新活跃时间
+        wordActions.updateActiveTime(record.id);
       } else {
         // If not English word, do not add to word book and hide bottom actions
         uiActions.setActiveWordId(null);
@@ -150,7 +152,7 @@ export const WordStudy: React.FC = () => {
         ) : (
           <div className="mt-32 text-center opacity-40">
              <div className="w-20 h-20 bg-gray-200 rounded-full mx-auto mb-4 flex items-center justify-center">
-               <Plus size={32} className="text-gray-400" />
+               <BookOpen size={32} className="text-gray-400" />
              </div>
              <p className="text-gray-500 font-medium">输入单词开始学习</p>
           </div>

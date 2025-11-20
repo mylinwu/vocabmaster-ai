@@ -5,6 +5,7 @@ export interface WordRecord {
   addedAt: number;
   isLearned: boolean;
   lastReview?: number;
+  activeAt?: number; // 最后一次进入学习界面的时间
 }
 
 export interface EtymologyPart {

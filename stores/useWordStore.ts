@@ -18,6 +18,8 @@ interface WordState {
     setFilter: (filter: FilterType) => void;
     getDisplayWords: () => WordRecord[];
     getNextWordToLearn: (currentWordId?: string | null) => WordRecord | null;
+    updateActiveTime: (id: string) => void;
+    getTodayActiveWords: () => WordRecord[];
   }
 }
 
@@ -87,6 +89,14 @@ export const useWordStore = create<WordState>((set, get) => ({
       }
       
       return unlearned[0];
+    },
+
+    updateActiveTime: (id) => {
+      set({ words: StorageService.updateWordActiveTime(id) });
+    },
+
+    getTodayActiveWords: () => {
+      return StorageService.getTodayActiveWords();
     }
   }
 }));

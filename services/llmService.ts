@@ -168,8 +168,25 @@ const recommendationSchema = z.union([
   z.array(z.string()).transform((words) => ({ words })),
 ]);
 
+// --- Timeout Helper ---
+const TIMEOUT_MS = 10000; // 10 seconds
+
+const withTimeout = <T>(promise: Promise<T>, timeoutMs: number = TIMEOUT_MS): Promise<T> => {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      setTimeout(() => reject(new Error("REQUEST_TIMEOUT")), timeoutMs);
+    })
+  ]);
+};
+
 // --- Error Handling Helper ---
 const normalizeError = (e: any): never => {
+   // Check for timeout
+   if (e.message === "REQUEST_TIMEOUT") {
+      throw new Error("REQUEST_TIMEOUT");
+   }
+   
    // Check for known 401 patterns from Vercel AI SDK or underlying fetch
    const msg = e.message?.toLowerCase() || '';
    const status = e.statusCode || e.cause?.statusCode || e.status;
@@ -193,10 +210,10 @@ async function generateData<T>(prompt: string, schema: z.ZodType<T>): Promise<T>
       ? (import.meta.env.VITE_AI_MODEL || 'google/gemini-2.5-flash')
       : (model || 'google/gemini-2.5-flash');
     
-    const { text } = await generateText({
+    const { text } = await withTimeout(generateText({
       model: openrouter(modelId),
       prompt: prompt + "\n\nIMPORTANT: Return ONLY valid JSON. No markdown blocks. No explanations.",
-    });
+    }));
 
     if (!text) throw new Error("Empty response from Model");
 
@@ -204,19 +221,20 @@ async function generateData<T>(prompt: string, schema: z.ZodType<T>): Promise<T>
     const json = JSON.parse(jsonStr);
     return schema.parse(json);
   } catch (e: any) {
-    // Only log unexpected errors. Auth errors are expected in some flows and handled by UI.
+    // Only log unexpected errors. Auth/timeout errors are expected in some flows and handled by UI.
     const isAuthError = e.message === "MISSING_API_KEY" || 
                         e.status === 401 || 
                         e.message?.includes("401") || 
                         e.message?.toLowerCase().includes("unauthorized");
+    const isTimeout = e.message === "REQUEST_TIMEOUT";
 
-    if (!isAuthError) {
+    if (!isAuthError && !isTimeout) {
       console.error("LLM Generation Error:", e);
       // console.debug("Raw Error:", e); // Optional: keep quiet for prod
     }
 
-    // Normalize 401 errors to MISSING_API_KEY to trigger UI modal
-    if (e.message !== "MISSING_API_KEY") {
+    // Normalize errors to trigger UI handling
+    if (e.message !== "MISSING_API_KEY" && e.message !== "REQUEST_TIMEOUT") {
        normalizeError(e);
     }
     throw e;

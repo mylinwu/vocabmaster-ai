@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { WordRecord } from '../types';
-import { CheckCircle, Trash2, ChevronRight, RotateCcw } from 'lucide-react';
+import { CheckCircle, Trash2, ChevronRight, RotateCcw, Check, MessageCircle } from 'lucide-react';
 
 interface Props {
   words: WordRecord[];
   onWordClick: (word: string, wordId?: string) => void;
   onToggleLearned: (id: string) => void;
   onDelete: (id: string, e: React.MouseEvent) => void;
+  onBatchLearn?: (ids: string[]) => void;
+  onSendToTutor?: (words: string[]) => void;
   header?: React.ReactNode;
   stickyHeader?: React.ReactNode;
 }
@@ -14,11 +16,12 @@ interface Props {
 const ITEM_HEIGHT = 72; // Height of each word item card + margin
 const OVERSCAN = 5; 
 
-export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleLearned, onDelete, header, stickyHeader }) => {
+export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleLearned, onDelete, onBatchLearn, onSendToTutor, header, stickyHeader }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Update header height when it changes
   React.useLayoutEffect(() => {
@@ -48,11 +51,69 @@ export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleL
   const visibleWords = words.slice(startIndex, endIndex);
   const paddingTop = startIndex * ITEM_HEIGHT;
   
+  const handleToggleSelect = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedIds(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
+  };
+  
+  const handleSelectAll = () => {
+    if (selectedIds.size === words.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(words.map(w => w.id)));
+    }
+  };
+  
+  const handleBatchLearn = () => {
+    if (onBatchLearn && selectedIds.size > 0) {
+      onBatchLearn(Array.from(selectedIds));
+      setSelectedIds(new Set());
+    }
+  };
+  
+  const handleSelectTodayWords = () => {
+    // 获取今日学习过的单词ID
+    const todayWordIds = words
+      .filter(word => {
+        if (!word.activeAt) return false;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return word.activeAt >= today.getTime();
+      })
+      .map(word => word.id);
+    
+    setSelectedIds(new Set(todayWordIds));
+  };
+  
+  // 计算今日学习过的单词数量
+  const todayWordsCount = words.filter(word => {
+    if (!word.activeAt) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return word.activeAt >= today.getTime();
+  }).length;
+  
+  const handleSendToTutor = () => {
+    if (onSendToTutor && selectedIds.size > 0) {
+      const selectedWords = words.filter(w => selectedIds.has(w.id)).map(w => w.word);
+      onSendToTutor(selectedWords);
+      setSelectedIds(new Set());
+    }
+  };
+  
   return (
     <div 
       ref={containerRef}
       onScroll={handleScroll}
-      className="overflow-y-auto w-full h-full no-scrollbar relative pb-14"
+      className={`overflow-y-auto w-full h-full no-scrollbar relative ${selectedIds.size > 0 ? 'pb-28' : 'pb-14'}`}
     >
       <div ref={headerRef}>
         {header}
@@ -72,10 +133,10 @@ export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleL
             >
               <div className="flex items-center gap-3 overflow-hidden">
                  <button 
-                  onClick={(e) => { e.stopPropagation(); onToggleLearned(word.id); }}
-                  className={`w-6 h-6 rounded-full border flex items-center justify-center transition-all flex-shrink-0 ${word.isLearned ? 'bg-[#07C160] border-[#07C160]' : 'border-gray-300 hover:border-[#07C160]'}`}
+                  onClick={(e) => handleToggleSelect(word.id, e)}
+                  className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0 ${selectedIds.has(word.id) ? 'bg-[#07C160] border-[#07C160]' : 'border-gray-300 hover:border-[#07C160]'}`}
                  >
-                   {word.isLearned && <CheckCircle size={16} className="text-white" />}
+                   {selectedIds.has(word.id) && <Check size={16} className="text-white stroke-[3]" />}
                  </button>
                  <div className="flex flex-col overflow-hidden">
                     <span className={`text-[17px] font-medium truncate ${word.isLearned ? 'text-gray-400' : 'text-[#111111]'}`}>
@@ -111,6 +172,41 @@ export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleL
               </div>
             </div>
           ))}
+        </div>
+      </div>
+      
+      {/* Floating Action Bar */}
+      <div className="fixed bottom-[3.4rem] left-0 right-0 z-20">
+        <div className="bg-white shadow-lg border border-gray-200 px-3 py-2">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleSelectAll}
+              className="px-2.5 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-200 transition-colors"
+            >
+              {selectedIds.size === words.length ? '取消全选' : '全选'}
+            </button>
+            <button
+              onClick={handleSelectTodayWords}
+              className={`px-2.5 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-100 transition-colors ${
+                todayWordsCount === 0 
+                  ? 'cursor-not-allowed' 
+                  : ''
+              }`}
+              disabled={todayWordsCount === 0}
+            >
+              今日学习 {todayWordsCount > 0 && `(${todayWordsCount})`}
+            </button>
+            <div className="flex-1"></div>
+            {selectedIds.size > 0 && onSendToTutor && (
+              <button
+                onClick={handleSendToTutor}
+                className="flex-shrink-0 p-1.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors shadow-sm"
+                title="发送到助教"
+              >
+                <MessageCircle size={16} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

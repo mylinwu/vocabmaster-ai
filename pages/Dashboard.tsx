@@ -5,6 +5,7 @@ import { VirtualWordList } from '../components/VirtualWordList';
 import { useWordStore } from '../stores/useWordStore';
 import { useUIStore } from '../stores/useUIStore';
 import { useStudyStore } from '../stores/useStudyStore';
+import { useChatStore } from '../stores/useChatStore';
 import * as LLMService from '../services/llmService';
 
 export const Dashboard: React.FC = () => {
@@ -12,6 +13,7 @@ export const Dashboard: React.FC = () => {
   const { words, filter, actions: wordActions } = useWordStore();
   const { showImportModal, actions: uiActions } = useUIStore();
   const { actions: studyActions } = useStudyStore();
+  const { actions: chatActions } = useChatStore();
   
   const [importText, setImportText] = useState('');
   const [topic, setTopic] = useState('');
@@ -21,6 +23,8 @@ export const Dashboard: React.FC = () => {
     uiActions.setSearchQuery(word);
     if (wordId) {
       uiActions.setActiveWordId(wordId);
+      // 更新活跃时间
+      wordActions.updateActiveTime(wordId);
     }
     navigate('/study');
     // Trigger analysis immediately on click
@@ -85,6 +89,21 @@ export const Dashboard: React.FC = () => {
     } else {
       uiActions.openAlertModal("太棒了！所有单词都已掌握！", 'success');
     }
+  };
+
+  const handleBatchLearn = (ids: string[]) => {
+    // 这个函数现在不再需要，因为今日学习按钮改为选择功能
+    // 保留以防其他地方需要
+    ids.forEach(id => {
+      wordActions.updateActiveTime(id);
+    });
+    uiActions.openAlertModal(`已将 ${ids.length} 个单词标记为今日学习！`, 'success');
+  };
+
+  const handleSendToTutor = (words: string[]) => {
+    const message = `关于这些单词：${words.join(', ')}，请`;
+    chatActions.setInitialMessage(message);
+    navigate('/chat');
   };
 
   const learnedCount = words.filter(w => w.isLearned).length;
@@ -258,6 +277,8 @@ export const Dashboard: React.FC = () => {
             onWordClick={handleWordClick}
             onToggleLearned={wordActions.toggleLearnedStatus}
             onDelete={handleDelete}
+            onBatchLearn={handleBatchLearn}
+            onSendToTutor={handleSendToTutor}
             header={renderHeader()}
             stickyHeader={renderStickyHeader()}
           />
