@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { WordRecord } from '../types';
-import { CheckCircle, Trash2, ChevronRight, RotateCcw, Check, MessageCircle } from 'lucide-react';
+import { CheckCircle, Trash2, ChevronRight, RotateCcw, Check, MessageCircle, Copy } from 'lucide-react';
 
 interface Props {
   words: WordRecord[];
@@ -11,12 +11,13 @@ interface Props {
   onSendToTutor?: (words: string[]) => void;
   header?: React.ReactNode;
   stickyHeader?: React.ReactNode;
+  uiActions?: any;
 }
 
 const ITEM_HEIGHT = 72; // Height of each word item card + margin
 const OVERSCAN = 5; 
 
-export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleLearned, onDelete, onBatchLearn, onSendToTutor, header, stickyHeader }) => {
+export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleLearned, onDelete, onBatchLearn, onSendToTutor, header, stickyHeader, uiActions }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -109,6 +110,30 @@ export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleL
     }
   };
   
+  const handleCopyToClipboard = async () => {
+    if (selectedIds.size === 0) return;
+    
+    const selectedWords = words.filter(w => selectedIds.has(w.id)).map(w => w.word);
+    const textToCopy = selectedWords.join(', ');
+    
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      // 添加用户反馈
+      if (uiActions) {
+        uiActions.openAlertModal(`已复制 ${selectedWords.length} 个单词到剪切板`, 'success');
+      }
+    } catch (err) {
+      console.error('复制失败:', err);
+      // 添加错误反馈
+      if (uiActions) {
+        uiActions.openAlertModal('复制失败，请重试', 'error');
+      }
+    }
+  };
+  
+  // 检查是否支持剪切板API
+  const isClipboardSupported = typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function';
+  
   return (
     <div 
       ref={containerRef}
@@ -197,6 +222,15 @@ export const VirtualWordList: React.FC<Props> = ({ words, onWordClick, onToggleL
               今日学习 {todayWordsCount > 0 && `(${todayWordsCount})`}
             </button>
             <div className="flex-1"></div>
+            {selectedIds.size > 0 && isClipboardSupported && (
+              <button
+                onClick={handleCopyToClipboard}
+                className="flex-shrink-0 p-1.5 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors shadow-sm"
+                title="复制选中单词"
+              >
+                <Copy size={16} />
+              </button>
+            )}
             {selectedIds.size > 0 && onSendToTutor && (
               <button
                 onClick={handleSendToTutor}

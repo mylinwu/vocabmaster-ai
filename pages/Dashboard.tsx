@@ -101,9 +101,22 @@ export const Dashboard: React.FC = () => {
   };
 
   const handleSendToTutor = (words: string[]) => {
-    const message = `关于这些单词：${words.join(', ')}，请`;
-    chatActions.setInitialMessage(message);
-    navigate('/chat');
+    const MAX_WORDS = 20;
+    
+    if (words.length > MAX_WORDS) {
+      // 裁切单词并显示提示
+      const truncatedWords = words.slice(0, MAX_WORDS);
+      const message = `关于这些单词：${truncatedWords.join(', ')}，请`;
+      
+      // 先显示toast提示，再导航
+      uiActions.openAlertModal(`已选择 ${words.length} 个单词，但只能发送前 ${MAX_WORDS} 个给助教`, 'warning');
+      chatActions.setInitialMessage(message);
+      navigate('/chat');
+    } else {
+      const message = `关于这些单词：${words.join(', ')}，请`;
+      chatActions.setInitialMessage(message);
+      navigate('/chat');
+    }
   };
 
   const learnedCount = words.filter(w => w.isLearned).length;
@@ -281,6 +294,7 @@ export const Dashboard: React.FC = () => {
             onSendToTutor={handleSendToTutor}
             header={renderHeader()}
             stickyHeader={renderStickyHeader()}
+            uiActions={uiActions}
           />
         )}
       </div>
