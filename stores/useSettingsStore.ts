@@ -19,6 +19,8 @@ interface SettingsState {
   model: string;
   useDefaultAI: boolean; // Toggle between default AI (from env) and custom API
   prompts: Prompts;
+  cacheSize: number;
+  enablePersistence: boolean; // Whether to use localStorage (persistent) or sessionStorage (session only)
   
   actions: {
     setApiKey: (key: string) => void;
@@ -27,6 +29,8 @@ interface SettingsState {
     setUseDefaultAI: (use: boolean) => void;
     updatePrompt: (key: keyof Prompts, value: string) => void;
     resetPrompts: () => void;
+    setCacheSize: (size: number) => void;
+    setEnablePersistence: (enable: boolean) => void;
   }
 }
 
@@ -38,6 +42,8 @@ export const useSettingsStore = create<SettingsState>()(
       model: 'google/gemini-2.5-flash', // Default OpenRouter model ID
       useDefaultAI: false, // Default to custom API configuration
       prompts: { ...defaultPrompts },
+      cacheSize: 50, // Default cache size
+      enablePersistence: false, // Default to session only
 
       actions: {
         setApiKey: (key) => set({ apiKey: key }),
@@ -48,6 +54,8 @@ export const useSettingsStore = create<SettingsState>()(
           prompts: { ...state.prompts, [key]: value }
         })),
         resetPrompts: () => set({ prompts: { ...defaultPrompts } }),
+        setCacheSize: (size) => set({ cacheSize: size }),
+        setEnablePersistence: (enable) => set({ enablePersistence: enable }),
       }
     }),
     {
@@ -57,7 +65,9 @@ export const useSettingsStore = create<SettingsState>()(
         baseUrl: state.baseUrl, 
         model: state.model,
         useDefaultAI: state.useDefaultAI,
-        prompts: state.prompts
+        prompts: state.prompts,
+        cacheSize: state.cacheSize,
+        enablePersistence: state.enablePersistence
       }),
     }
   )

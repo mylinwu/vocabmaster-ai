@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { RotateCcw, Check, RefreshCw, AlertCircle, Settings as SettingsIcon } from 'lucide-react';
+import { RotateCcw, Check, RefreshCw, AlertCircle, Settings as SettingsIcon, Trash2, Database } from 'lucide-react';
 import { useSettingsStore, Prompts } from '../stores/useSettingsStore';
 import { useUIStore } from '../stores/useUIStore';
 import { checkConnectionAndGetModels } from '../services/llmService';
+import { CacheService } from '../services/cacheService';
 
 export const Settings: React.FC = () => {
   const store = useSettingsStore();
@@ -15,12 +16,16 @@ export const Settings: React.FC = () => {
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'none' | 'success' | 'error'>('none');
+
+  // Cache settings
+  const [tempCacheSize, setTempCacheSize] = useState(store.cacheSize);
+  const [tempEnablePersistence, setTempEnablePersistence] = useState(store.enablePersistence);
   
   // Check if default AI is available from environment
   const hasDefaultAI = !!(import.meta.env.VITE_AI_API_KEY && import.meta.env.VITE_AI_MODEL);
   
   // Prompts state
-  const [activeTab, setActiveTab] = useState<'general' | 'prompts'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'prompts' | 'system'>('general');
   const [prompts, setPrompts] = useState(store.prompts);
 
   // Sync state with store when store changes (e.g. after save)
@@ -30,7 +35,9 @@ export const Settings: React.FC = () => {
     setTempModel(store.model);
     setTempUseDefaultAI(store.useDefaultAI);
     setPrompts(store.prompts);
-  }, [store.apiKey, store.baseUrl, store.model, store.useDefaultAI, store.prompts]);
+    setTempCacheSize(store.cacheSize);
+    setTempEnablePersistence(store.enablePersistence);
+  }, [store.apiKey, store.baseUrl, store.model, store.useDefaultAI, store.prompts, store.cacheSize, store.enablePersistence]);
 
   // Check for unsaved changes
   const hasChanges = useMemo(() => {
@@ -39,8 +46,10 @@ export const Settings: React.FC = () => {
     const modelChanged = tempModel !== store.model;
     const useDefaultAIChanged = tempUseDefaultAI !== store.useDefaultAI;
     const promptsChanged = JSON.stringify(prompts) !== JSON.stringify(store.prompts);
-    return keyChanged || urlChanged || modelChanged || useDefaultAIChanged || promptsChanged;
-  }, [tempKey, tempUrl, tempModel, tempUseDefaultAI, prompts, store]);
+    const cacheSizeChanged = tempCacheSize !== store.cacheSize;
+    const persistenceChanged = tempEnablePersistence !== store.enablePersistence;
+    return keyChanged || urlChanged || modelChanged || useDefaultAIChanged || promptsChanged || cacheSizeChanged || persistenceChanged;
+  }, [tempKey, tempUrl, tempModel, tempUseDefaultAI, prompts, tempCacheSize, tempEnablePersistence, store]);
 
   const handleFetchModels = async () => {
     setLoadingModels(true);
@@ -69,6 +78,8 @@ export const Settings: React.FC = () => {
     store.actions.setBaseUrl(tempUrl);
     store.actions.setModel(tempModel);
     store.actions.setUseDefaultAI(tempUseDefaultAI);
+    store.actions.setCacheSize(tempCacheSize);
+    store.actions.setEnablePersistence(tempEnablePersistence);
     
     Object.entries(prompts).forEach(([k, v]) => {
       store.actions.updatePrompt(k as keyof Prompts, v as string);
@@ -89,6 +100,22 @@ export const Settings: React.FC = () => {
       variant: 'danger',
       onConfirm: () => {
         store.actions.resetPrompts();
+      }
+    });
+  };
+
+  const handleClearCache = () => {
+    uiActions.openConfirmModal({
+      title: "清空缓存",
+      message: "确定要清空所有单词分析缓存吗？这将需要重新联网分析单词。",
+      variant: 'danger',
+      onConfirm: () => {
+        try {
+          CacheService.clear();
+          // Visual feedback can be added here
+        } catch (e) {
+          console.error("Failed to clear cache", e);
+        }
       }
     });
   };
@@ -135,10 +162,16 @@ export const Settings: React.FC = () => {
         >
           自定义提示词
         </button>
+        <button
+          onClick={() => setActiveTab('system')}
+          className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${activeTab === 'system' ? 'bg-[#07C160] text-white' : 'bg-gray-100 text-gray-600'}`}
+        >
+          系统设置
+        </button>
       </div>
 
       <div className="p-4 space-y-6 flex-1 overflow-y-auto">
-        {activeTab === 'general' ? (
+        {activeTab === 'general' && (
           <div className="space-y-4">
             {hasDefaultAI && (
               <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-100">
@@ -221,7 +254,9 @@ export const Settings: React.FC = () => {
             </div>
           </div>
           </div>
-        ) : (
+        )}
+
+        {activeTab === 'prompts' && (
           <div className="space-y-6">
              <div className="flex justify-end">
                 <button 
@@ -254,6 +289,62 @@ export const Settings: React.FC = () => {
                  </div>
                );
              })}
+          </div>
+        )}
+
+        {activeTab === 'system' && (
+          <div className="space-y-4">
+             <div className="bg-white p-4 rounded-xl shadow-sm">
+               <h3 className="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2">
+                 <Database size={16} /> 缓存配置
+               </h3>
+
+               <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-sm font-medium text-gray-900">持久化存储</h4>
+                      <p className="text-xs text-gray-500">关闭浏览器后是否保留缓存数据</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={tempEnablePersistence}
+                        onChange={(e) => setTempEnablePersistence(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#07C160]"></div>
+                    </label>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <label className="text-sm font-medium text-gray-900">缓存容量限制</label>
+                      <span className="text-sm text-gray-500">{tempCacheSize} 单词</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="10"
+                      max="200"
+                      step="10"
+                      value={tempCacheSize}
+                      onChange={(e) => setTempCacheSize(parseInt(e.target.value))}
+                      className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#07C160]"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      增加缓存可以减少 API 调用，但会占用更多设备存储空间。
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-gray-100">
+                    <button
+                      onClick={handleClearCache}
+                      className="w-full py-2 px-4 border border-red-200 text-red-500 rounded-lg text-sm font-medium hover:bg-red-50 transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Trash2 size={16} /> 清空所有缓存
+                    </button>
+                  </div>
+               </div>
+             </div>
           </div>
         )}
       </div>
