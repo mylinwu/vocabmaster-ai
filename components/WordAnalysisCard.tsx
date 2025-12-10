@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { WordAnalysis, AnalysisSection } from '../types';
 import { BookOpen, Lightbulb, Share2, Layers, History, MessageCircle, AlertCircle, RefreshCw, Volume2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -77,31 +77,29 @@ export const WordAnalysisCard: React.FC<Props> = ({
   onChat,
   hideDetails = false
 }) => {
-  const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
-
-  useEffect(() => {
-    setHasSpeechSupport('speechSynthesis' in window);
-  }, []);
+  const [audioRef] = useState(() => (typeof Audio !== 'undefined' ? new Audio() : null));
+  const [showAudioIcon, setShowAudioIcon] = useState(() => typeof Audio !== 'undefined');
+  const lastLoadedWord = useRef<string | null>(null);
 
   const playAudio = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!analysis?.word) return;
+    if (!analysis?.word || !audioRef) return;
     
-    if ('speechSynthesis' in window) {
-      // Cancel any ongoing speech
-      window.speechSynthesis.cancel();
-
-      const utterance = new SpeechSynthesisUtterance(analysis.word);
-      utterance.lang = 'en-US'; // Force US English for American pronunciation
-      utterance.rate = 0.9; // Slightly slower for clarity
-      
-      // Try to find a specific US voice if available
-      const voices = window.speechSynthesis.getVoices();
-      const usVoice = voices.find(v => v.lang === 'en-US' && !v.name.includes('Google')); // Prefer system voices usually
-      if (usVoice) utterance.voice = usVoice;
-
-      window.speechSynthesis.speak(utterance);
+    // 只有单词变化时才重新加载音频
+    if (lastLoadedWord.current !== analysis.word) {
+      const audioUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(analysis.word)}&type=2`;
+      audioRef.src = audioUrl;
+      lastLoadedWord.current = analysis.word;
     }
+    
+    // 如果正在播放，先重置到开头
+    audioRef.currentTime = 0;
+    audioRef
+      .play()
+      .catch(err => {
+        console.error('播放失败:', err);
+        setShowAudioIcon(false);
+      });
   };
 
   if (!analysis) return null;
@@ -131,7 +129,7 @@ export const WordAnalysisCard: React.FC<Props> = ({
                 <p className="text-gray-500 text-lg font-serif italic opacity-80">
                     /{cleanPhonetic}/
                 </p>
-                {hasSpeechSupport && (
+                {audioRef && showAudioIcon && (
                     <button 
                         onClick={playAudio}
                         className="p-1.5 text-[#07C160] bg-green-50 hover:bg-green-100 rounded-full transition-all active:scale-95"

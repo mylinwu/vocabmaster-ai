@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { RotateCcw, Check, RefreshCw, AlertCircle, Settings as SettingsIcon } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { RotateCcw, Check, RefreshCw, AlertCircle, Settings as SettingsIcon, ChevronDown, Search, X } from 'lucide-react';
 import { useSettingsStore, Prompts } from '../stores/useSettingsStore';
 import { useUIStore } from '../stores/useUIStore';
 import { checkConnectionAndGetModels } from '../services/llmService';
@@ -15,9 +15,39 @@ export const Settings: React.FC = () => {
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'none' | 'success' | 'error'>('none');
+  const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
+  const [modelSearchQuery, setModelSearchQuery] = useState('');
+  const modelDropdownRef = useRef<HTMLDivElement>(null);
+  const modelSearchInputRef = useRef<HTMLInputElement>(null);
   
   // Check if default AI is available from environment
   const hasDefaultAI = !!(import.meta.env.VITE_AI_API_KEY && import.meta.env.VITE_AI_MODEL);
+
+  // Filtered models based on search query
+  const filteredModels = useMemo(() => {
+    if (!modelSearchQuery.trim()) return availableModels;
+    const query = modelSearchQuery.toLowerCase();
+    return availableModels.filter(m => m.toLowerCase().includes(query));
+  }, [availableModels, modelSearchQuery]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (modelDropdownRef.current && !modelDropdownRef.current.contains(event.target as Node)) {
+        setModelDropdownOpen(false);
+        setModelSearchQuery('');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Focus search input when dropdown opens
+  useEffect(() => {
+    if (modelDropdownOpen && modelSearchInputRef.current) {
+      modelSearchInputRef.current.focus();
+    }
+  }, [modelDropdownOpen]);
   
   // Prompts state
   const [activeTab, setActiveTab] = useState<'general' | 'prompts'>('general');
@@ -189,13 +219,79 @@ export const Settings: React.FC = () => {
               <label className="block text-sm font-bold text-gray-700 mb-1">Model</label>
               <div className="flex gap-2 w-full">
                 {availableModels.length > 0 ? (
-                  <select 
-                    value={tempModel}
-                    onChange={(e) => setTempModel(e.target.value)}
-                    className="flex-1 min-w-0 p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:border-[#07C160] truncate"
-                  >
-                     {availableModels.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
+                  <div className="flex-1 min-w-0 relative" ref={modelDropdownRef}>
+                    {/* Selected value display / trigger */}
+                    <button
+                      type="button"
+                      onClick={() => setModelDropdownOpen(!modelDropdownOpen)}
+                      className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:border-[#07C160] text-left flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <span className="truncate text-sm">{tempModel || '请选择模型'}</span>
+                      <ChevronDown size={16} className={`text-gray-400 flex-shrink-0 transition-transform ${modelDropdownOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    
+                    {/* Dropdown panel */}
+                    {modelDropdownOpen && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-20 overflow-hidden">
+                        {/* Search input */}
+                        <div className="p-2 border-b border-gray-100">
+                          <div className="relative">
+                            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <input
+                              ref={modelSearchInputRef}
+                              type="text"
+                              value={modelSearchQuery}
+                              onChange={(e) => setModelSearchQuery(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  setModelDropdownOpen(false);
+                                  setModelSearchQuery('');
+                                }
+                              }}
+                              placeholder="搜索模型..."
+                              className="w-full pl-8 pr-8 py-2 text-sm bg-gray-50 border border-gray-200 rounded-md focus:outline-none focus:border-[#07C160]"
+                            />
+                            {modelSearchQuery && (
+                              <button
+                                type="button"
+                                onClick={() => setModelSearchQuery('')}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                              >
+                                <X size={14} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {/* Options list */}
+                        <div className="max-h-48 overflow-y-auto">
+                          {filteredModels.length > 0 ? (
+                            filteredModels.map(m => (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() => {
+                                  setTempModel(m);
+                                  setModelDropdownOpen(false);
+                                  setModelSearchQuery('');
+                                }}
+                                className={`w-full px-3 py-2 text-left text-sm hover:bg-gray-50 flex items-center justify-between transition-colors ${
+                                  tempModel === m ? 'bg-green-50 text-[#07C160]' : 'text-gray-700'
+                                }`}
+                              >
+                                <span className="truncate">{m}</span>
+                                {tempModel === m && <Check size={14} className="flex-shrink-0 text-[#07C160]" />}
+                              </button>
+                            ))
+                          ) : (
+                            <div className="px-3 py-4 text-sm text-gray-400 text-center">
+                              未找到匹配的模型
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <input 
                     type="text" 
